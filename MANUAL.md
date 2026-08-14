@@ -133,6 +133,17 @@ apify login
 apify push
 ```
 
+Si querés probarlo en tu máquina antes de publicarlo (recomendado): la imagen base de Apify solo existe para `linux/amd64`. En Mac con chip Apple Silicon, buildeala y corréla con `--platform linux/amd64`:
+
+```bash
+docker build --platform linux/amd64 -t pa-scraper-actor .
+docker run --platform linux/amd64 --rm \
+  -e APIFY_LOCAL_STORAGE_DIR=/storage -e APIFY_IS_AT_HOME=0 \
+  -v "$(pwd)/apify_storage:/storage" \
+  pa-scraper-actor
+```
+(con `apify_storage/key_value_stores/default/INPUT.json` seteado a mano, ver ejemplo en `.actor/input_schema.json`). En la nube de Apify esto no hace falta, sus workers ya son amd64.
+
 ---
 
 ## 8. Problemas comunes

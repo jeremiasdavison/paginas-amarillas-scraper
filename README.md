@@ -58,6 +58,8 @@ apify login
 apify push
 ```
 
+Probado localmente: `apify_actor_main.py` corre limpio contra el SDK de Apify (modo rápido y `useBrowser`) y la imagen (`docker build --platform linux/amd64 .`) buildea y corre bien. Nota: la imagen base `apify/actor-python-playwright` solo se publica para `linux/amd64` — en Mac Apple Silicon, buildeala/corréla siempre con `--platform linux/amd64` (usa emulación, más lenta, pero funciona igual). En la nube de Apify no hace falta el flag, sus workers ya son amd64.
+
 ## Por qué existe
 
 No hay API pública de Páginas Amarillas Argentina ni un actor listo en Apify para `.com.ar` (sí existen para España, Chile y Colombia). Este repo llena ese hueco y queda open source para quien lo necesite.
