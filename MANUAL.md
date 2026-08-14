@@ -1,0 +1,153 @@
+# Manual de uso — pa-scraper
+
+Scraper no oficial de [paginasamarillas.com.ar](https://www.paginasamarillas.com.ar) para generar listas de leads (nombre, teléfono, WhatsApp, email, web, dirección) por rubro y ciudad.
+
+Repo: https://github.com/jeremiasdavison/paginas-amarillas-scraper
+
+---
+
+## 1. Instalación
+
+Requiere Python 3.10 o superior.
+
+```bash
+git clone git@github.com:jeremiasdavison/paginas-amarillas-scraper.git
+cd paginas-amarillas-scraper
+pip install -r requirements.txt
+```
+
+Si vas a usar el modo `--full` (paginación completa), además:
+
+```bash
+playwright install chromium
+```
+
+Esto descarga un Chromium propio de Playwright (~150-300 MB), no usa tu navegador instalado.
+
+---
+
+## 2. Los tres modos
+
+### Modo rápido (default)
+
+Un pedido HTTP normal, sin browser. Trae hasta **15 resultados** por búsqueda (es el límite que el sitio renderiza en la primera página).
+
+```bash
+python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Santa Fe" --out plomeros.csv
+```
+
+### Modo completo (`--full`)
+
+Usa un browser real (Chromium headless) para clickear "Siguiente" tantas veces como haga falta y traer más de 15 resultados. Más lento (~5-8 segundos por página adicional).
+
+```bash
+python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Santa Fe" --full --max-pages 5 --out plomeros.json
+```
+
+`--max-pages` limita cuántas páginas de 15 trae como máximo (default 10 = hasta 150 resultados).
+
+### Modo batch
+
+Corre muchas búsquedas de una, leyendo un CSV de entrada.
+
+1. Armá un CSV con columnas `rubro,ciudad,provincia` (ver `example_targets.csv` en el repo como plantilla).
+2. Corré:
+
+```bash
+python -m pa_scraper.batch_cli --targets mis_busquedas.csv --out leads.csv
+```
+
+Este modo siempre usa el modo rápido (15 resultados por búsqueda) — pensado para cubrir muchas combinaciones rubro+ciudad, no para agotar una sola búsqueda grande.
+
+---
+
+## 3. Formato de ciudad y provincia
+
+Escribí ciudad y provincia como las dirías normalmente, con o sin acentos — el scraper arma el slug de URL automáticamente:
+
+| Ejemplo válido | Se traduce a |
+|---|---|
+| `--ciudad "Rosario" --provincia "Santa Fe"` | `rosario-santa-fe` |
+| `--ciudad "Neuquén" --provincia "Neuquén"` | `neuquen-neuquen` |
+| `--ciudad "Ciudad de Buenos Aires" --provincia "Buenos Aires"` | `ciudad-de-buenos-aires-buenos-aires` |
+
+Si una búsqueda te da 0 resultados y sabés que el rubro existe en esa ciudad, probá variantes del nombre de la ciudad (con/sin "Ciudad de", con/sin el nombre completo de la provincia) — el sitio es estricto con ese slug.
+
+---
+
+## 4. Qué trae cada resultado
+
+| Campo | Descripción |
+|---|---|
+| `id` | ID interno del listado en Páginas Amarillas |
+| `name` | Nombre del negocio |
+| `category` | El rubro que buscaste |
+| `phones` | Lista de teléfonos (separados por `;` en el CSV) |
+| `whatsapp` | Link de WhatsApp si el negocio lo cargó |
+| `email` | Email de contacto si está publicado |
+| `website` | Sitio web si está publicado |
+| `street`, `street_number` | Dirección |
+| `locality` | Localidad tal como la muestra el sitio |
+| `latitude`, `longitude` | Coordenadas |
+| `profile_url` | Link a la ficha completa en Páginas Amarillas |
+| `search_term`, `search_location` | Qué búsqueda generó esta fila (útil en `leads.csv` de un batch) |
+
+No todos los negocios cargan todos los campos — es normal ver `whatsapp`, `email` o `website` vacíos.
+
+---
+
+## 5. Salida: CSV o JSON
+
+El formato lo define la extensión de `--out`:
+
+- `--out leads.csv` → CSV, abrible directo en Excel/Sheets.
+- `--out leads.json` → JSON, mejor si vas a procesar los datos con código.
+
+**Nota de seguridad**: las celdas del CSV que empiezan con `=`, `+`, `-` o `@` se escapan automáticamente (se les antepone una comilla) para evitar que Excel/Sheets las interprete como fórmulas. Es un detalle técnico, no necesitás hacer nada — pero si ves un campo con una comilla `'` al principio que no esperabas, es por eso, no es un error de scraping.
+
+---
+
+## 6. Límites a tener en cuenta
+
+- El sitio no tiene rate limit oficial publicado. El scraper ya viene con delays conservadores por defecto (2-4 segundos entre búsquedas en modo batch, reintentos con backoff en HTTP), no hace falta tocarlos.
+- `robots.txt` del sitio solo bloquea `/trafico/*` — el resto está permitido para crawlers, pero usalo con criterio: es una herramienta de generación de leads propios, no un martillo para bajar el sitio.
+- Modo `--full`: cada página adicional tarda ~2.5-5 segundos (Playwright espera a que la SPA renderice). Para 150 resultados (`--max-pages 10`) contá con 1-2 minutos por búsqueda.
+- Es un proyecto no oficial, no afiliado a Páginas Amarillas / Gurú Soluciones. Revisá los Términos y Condiciones del sitio antes de usos comerciales a gran escala.
+
+---
+
+## 7. Actor de Apify
+
+El repo incluye un wrapper para correr esto como Actor de [Apify](https://apify.com) (útil si querés correrlo en la nube sin mantener tu propia máquina prendida).
+
+Input del actor:
+- `targets`: lista de `{"rubro": "...", "ciudad": "...", "provincia": "..."}`, o los campos `rubro`/`ciudad`/`provincia` sueltos para una búsqueda simple.
+- `useBrowser`: `true` para modo completo (más lento, más resultados).
+- `maxPages`: tope de páginas por búsqueda en modo browser.
+
+Para publicarlo en tu cuenta de Apify:
+
+```bash
+npm install -g apify-cli
+apify login
+apify push
+```
+
+---
+
+## 8. Problemas comunes
+
+**"No __NEXT_DATA__ found" / 0 resultados en una ciudad que sabés que tiene negocios**
+Revisá el slug de ciudad+provincia (sección 3). Si persiste, el sitio puede haber cambiado su estructura — abrí un issue en el repo.
+
+**`--full` se queda en 15 resultados**
+Asegurate de tener Chromium instalado (`playwright install chromium`). Si el problema persiste, el sitio pudo haber cambiado el selector del botón "Siguiente" — es un punto frágil documentado en `AGENTS.md`.
+
+**Error de Playwright al usar `--full`**
+Corré `pip install playwright && playwright install chromium`. El modo rápido (sin `--full`) no necesita esto.
+
+---
+
+## 9. Licencia y responsabilidad
+
+MIT — código libre de usar, modificar y redistribuir. Es un proyecto de generación de leads/investigación de mercado; el uso que le des (frecuencia, volumen, fines comerciales) es responsabilidad de quien lo corre, no del autor del código.
