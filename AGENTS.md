@@ -14,7 +14,7 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 - `browser.py` — modo completo con Playwright. `crawl_all_pages()` es una sola búsqueda (lanza y cierra su propio browser). `crawl_many()` corre N búsquedas contra **un solo** browser compartido — úsalo siempre que haya más de un target, lanzar Chromium por búsqueda cuesta ~1-2s + memoria real cada vez.
 - `batch.py` — corre un CSV de `rubro,ciudad,provincia`, reutiliza una sola `requests.Session` entre búsquedas.
 - `locations.py` — arma el slug de URL (`{ciudad}-{provincia}`, sin acentos). Si una ciudad no da resultados, sospechá primero del slug antes que del scraper.
-- `apify_actor_main.py` — wrapper para correr esto como Actor de Apify (`.actor/`).
+- `apify_actor_main.py` — wrapper para correr esto como Actor de Apify (`.actor/`). Resuelve las URLs de Apify Proxy (async, `Actor.create_proxy_configuration`) *antes* de entrar a `asyncio.to_thread`, porque `crawl_many`/`fetch_search_page` son sync y no pueden `await` nada.
 
 ## Reglas concretas al tocar código
 
@@ -24,6 +24,7 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 4. **Reutilizá sesión/browser entre búsquedas.** `requests.Session()` y `playwright.chromium.launch()` son caros de recrear. Si agregás un nuevo punto de entrada que itera sobre varios targets (CLI, actor, lo que sea), pasale una sesión/browser compartido — no lo crees por dentro del loop. Ya se rompió esto dos veces (`batch.py`, `apify_actor_main.py`), no lo repitas.
 5. **Verificá cambios contra el sitio real**, no solo con mocks. Este proyecto depende 100% del layout/JSON de un tercero — corré el CLI de verdad (`python -m pa_scraper.cli --rubro ... --ciudad ... --provincia ...`) antes de dar un cambio por bueno. Un cambio que "compila" pero nunca se probó contra `paginasamarillas.com.ar` no está terminado.
 6. **Uso responsable, no lo conviertas en un martillo de DoS.** `robots.txt` del sitio solo bloquea `/trafico/*`; el resto está permitido para crawlers, pero eso no es luz verde para tirar requests sin límite. Respetá los delays existentes (ver "Límites" abajo) y no los bajes sin que el usuario lo pida explícitamente.
+7. **`Actor.create_proxy_configuration(actor_proxy_input=None)` NO significa "sin proxy".** Es un gotcha real del SDK de Apify (lo pisé en producción, ver `apify_actor_main.py`): si le pasás `None`, igual arma un `ProxyConfiguration()` default y llama `initialize()`, que explota sin `APIFY_TOKEN`/`APIFY_PROXY_PASSWORD`. Para "sin proxy" hay que pasar explícitamente `{"useApifyProxy": False}`. Si tocás la lógica de proxy, no borres ese guard.
 
 ## Límites y timeouts actuales (documentados, no mágicos)
 
@@ -39,8 +40,9 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 | Timeout de click en "Siguiente" | 5s | `browser.py` |
 | Páginas máximas por búsqueda (`--full`) | 10 (CLI), 5 (Actor Apify) por default, configurable | `cli.py`, `.actor/input_schema.json` |
 | Disallow de robots.txt | Solo `/trafico/*` | verificado en vivo, no hardcodeado en el código |
+| Proxy | Ninguno por default (opt-in) | `--proxy` (CLI/batch, estático), `proxyConfiguration` (Actor, Apify Proxy con rotación por búsqueda) |
 
-No hay rate limit oficial publicado por Páginas Amarillas — los valores de arriba son conservadores, elegidos para no generar tráfico agresivo, no medidos contra un límite documentado del sitio.
+No hay rate limit oficial publicado por Páginas Amarillas — los valores de arriba son conservadores, elegidos para no generar tráfico agresivo, no medidos contra un límite documentado del sitio. Sin proxy, todo el tráfico sale de una sola IP; a volumen alto eso no está probado contra ningún bloqueo real del sitio (nunca lo activamos a esa escala).
 
 ## Cómo probar un cambio
 

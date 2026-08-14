@@ -116,7 +116,24 @@ El formato lo define la extensión de `--out`:
 
 ---
 
-## 7. Actor de Apify
+## 7. Proxy (si vas a correr mucho volumen)
+
+Por default, **todas** las búsquedas de una corrida salen desde la misma IP (la tuya en el CLI, o la del Actor en Apify). Eso está bien para uso ocasional, pero es lo primero que te va a hacer terminar bloqueado si corrés cientos de búsquedas seguidas — nunca lo probé a esa escala, así que no sé con certeza qué límite tiene el sitio, pero es el riesgo más obvio.
+
+**Con el CLI / batch**, un proxy propio (estático, el mismo para todas las búsquedas):
+
+```bash
+python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Santa Fe" --proxy "http://user:pass@host:port" --out plomeros.csv
+python -m pa_scraper.batch_cli --targets example_targets.csv --proxy "http://user:pass@host:port" --out leads.csv
+```
+
+**Con el Actor de Apify**, activá el campo de proxy en el input (`proxyConfiguration`, apagado por default) — rota automáticamente una IP distinta por cada búsqueda usando [Apify Proxy](https://docs.apify.com/platform/proxy), sin que tengas que conseguir un proxy por tu cuenta. Necesitás que tu plan de Apify lo incluya.
+
+Ninguno de los dos rota IP a mitad de una búsqueda — los reintentos de una misma búsqueda se quedan en la misma IP a propósito (rotar en medio de una secuencia de clicks se ve más sospechoso que mantener la sesión).
+
+---
+
+## 8. Actor de Apify
 
 El repo incluye un wrapper para correr esto como Actor de [Apify](https://apify.com) (útil si querés correrlo en la nube sin mantener tu propia máquina prendida).
 
@@ -124,6 +141,7 @@ Input del actor:
 - `targets`: lista de `{"rubro": "...", "ciudad": "...", "provincia": "..."}`, o los campos `rubro`/`ciudad`/`provincia` sueltos para una búsqueda simple.
 - `useBrowser`: `true` para modo completo (más lento, más resultados).
 - `maxPages`: tope de páginas por búsqueda en modo browser.
+- `proxyConfiguration`: proxy de Apify (ver sección 7). Apagado por default.
 
 Para publicarlo en tu cuenta de Apify:
 
@@ -146,7 +164,7 @@ docker run --platform linux/amd64 --rm \
 
 ---
 
-## 8. Problemas comunes
+## 9. Problemas comunes
 
 **"No __NEXT_DATA__ found" / 0 resultados en una ciudad que sabés que tiene negocios**
 Revisá el slug de ciudad+provincia (sección 3). Si persiste, el sitio puede haber cambiado su estructura — abrí un issue en el repo.
@@ -157,8 +175,11 @@ Asegurate de tener Chromium instalado (`playwright install chromium`). Si el pro
 **Error de Playwright al usar `--full`**
 Corré `pip install playwright && playwright install chromium`. El modo rápido (sin `--full`) no necesita esto.
 
+**El Actor de Apify falla con un error de proxy/credenciales aunque no activaste `proxyConfiguration`**
+No debería pasar — el código ya tiene un guard explícito para ese caso (ver `AGENTS.md`, regla 7). Si lo ves, es un bug: abrí un issue.
+
 ---
 
-## 9. Licencia y responsabilidad
+## 10. Licencia y responsabilidad
 
 MIT — código libre de usar, modificar y redistribuir. Es un proyecto de generación de leads/investigación de mercado; el uso que le des (frecuencia, volumen, fines comerciales) es responsabilidad de quien lo corre, no del autor del código.
