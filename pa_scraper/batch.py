@@ -6,6 +6,8 @@ import logging
 import time
 import random
 
+import requests
+
 from .fetch import fetch_search_page
 from .export import to_json, to_csv
 from .models import Business
@@ -18,7 +20,11 @@ def load_targets_csv(path: str) -> list[tuple[str, str, str]]:
     targets = []
     with open(path, encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            targets.append((row["rubro"].strip(), row["ciudad"].strip(), row["provincia"].strip()))
+            rubro = (row.get("rubro") or "").strip()
+            ciudad = (row.get("ciudad") or "").strip()
+            provincia = (row.get("provincia") or "").strip()
+            if rubro and ciudad and provincia:
+                targets.append((rubro, ciudad, provincia))
     return targets
 
 
@@ -27,10 +33,11 @@ def run_batch(
     delay_range: tuple[float, float] = (2.0, 4.0),
 ) -> list[Business]:
     all_businesses: list[Business] = []
+    session = requests.Session()
     for i, (rubro, ciudad, provincia) in enumerate(targets, 1):
         logger.info("[%d/%d] %s en %s, %s", i, len(targets), rubro, ciudad, provincia)
         try:
-            businesses, total = fetch_search_page(rubro, ciudad, provincia)
+            businesses, total = fetch_search_page(rubro, ciudad, provincia, session=session)
             logger.info("  -> %d resultados (total en el sitio: %s)", len(businesses), total)
             all_businesses.extend(businesses)
         except Exception as exc:

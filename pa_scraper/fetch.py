@@ -46,22 +46,29 @@ def fetch_search_page(
 
     last_error = None
     for attempt in range(1, max_retries + 1):
+        retry_after = None
         try:
             resp = session.get(url, headers=DEFAULT_HEADERS, timeout=timeout)
-            resp.raise_for_status()
-            data = extract_next_data(resp.text)
-            if data is None:
-                logger.warning("No __NEXT_DATA__ found for %s (attempt %d)", url, attempt)
-                last_error = RuntimeError("__NEXT_DATA__ not found — page layout may have changed")
+            if resp.status_code == 429:
+                retry_after = float(resp.headers.get("Retry-After", 10))
+                logger.warning("429 rate-limited on %s (attempt %d) — backing off %.1fs", url, attempt, retry_after)
+                last_error = requests.HTTPError("429 Too Many Requests", response=resp)
             else:
-                page_props = data.get("props", {}).get("pageProps", {})
-                businesses = parse_results(page_props, search_term=rubro, search_location=f"{ciudad}, {provincia}")
-                total = page_props.get("total", len(businesses))
-                return businesses, total
+                resp.raise_for_status()
+                data = extract_next_data(resp.text)
+                if data is None:
+                    logger.warning("No __NEXT_DATA__ found for %s (attempt %d)", url, attempt)
+                    last_error = RuntimeError("__NEXT_DATA__ not found — page layout may have changed")
+                else:
+                    page_props = data.get("props", {}).get("pageProps", {})
+                    businesses = parse_results(page_props, search_term=rubro, search_location=f"{ciudad}, {provincia}")
+                    total = page_props.get("total", len(businesses))
+                    return businesses, total
         except requests.RequestException as exc:
             last_error = exc
             logger.warning("Request failed for %s (attempt %d): %s", url, attempt, exc)
 
-        time.sleep(random.uniform(*delay_range) * attempt)
+        if attempt < max_retries:
+            time.sleep(retry_after if retry_after is not None else random.uniform(*delay_range) * attempt)
 
     raise last_error or RuntimeError(f"Failed to fetch {url}")

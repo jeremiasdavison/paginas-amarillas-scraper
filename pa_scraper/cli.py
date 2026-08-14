@@ -1,8 +1,5 @@
 import argparse
 import logging
-import sys
-import time
-import random
 
 from .fetch import fetch_search_page
 from .export import to_json, to_csv
@@ -30,14 +27,18 @@ def main():
     args = parser.parse_args()
 
     if args.full:
-        from .browser import crawl_all_pages
-
+        try:
+            from .browser import crawl_all_pages
+        except ImportError:
+            parser.error(
+                "--full requiere Playwright. Instala con: pip install playwright "
+                "&& playwright install chromium"
+            )
         businesses = crawl_all_pages(args.rubro, args.ciudad, args.provincia, max_pages=args.max_pages)
-        total = len(businesses)
+        logger.info("Obtenidos %d resultados con paginacion completa", len(businesses))
     else:
         businesses, total = fetch_search_page(args.rubro, args.ciudad, args.provincia)
-
-    logger.info("Obtenidos %d resultados (el sitio reporta %s total)", len(businesses), total)
+        logger.info("Obtenidos %d resultados (el sitio reporta %s total; usa --full para traer mas)", len(businesses), total)
 
     if args.out.endswith(".csv"):
         to_csv(businesses, args.out)
