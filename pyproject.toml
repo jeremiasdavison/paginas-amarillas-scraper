@@ -1,0 +1,25 @@
+[project]
+name = "pa-scraper"
+version = "0.1.0"
+description = "Scraper no oficial de paginasamarillas.com.ar"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Jeremías Davison" }]
+dependencies = [
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+full = ["playwright>=1.40"]
+
+[project.scripts]
+pa-scraper = "pa_scraper.cli:main"
+pa-scraper-batch = "pa_scraper.batch_cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["pa_scraper*"]

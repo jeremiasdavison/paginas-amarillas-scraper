@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.csv
+!example_targets.csv
+resultados.json
+*.egg-info/
+.DS_Store

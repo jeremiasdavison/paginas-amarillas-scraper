@@ -1,0 +1,67 @@
+import time
+import random
+import logging
+import requests
+
+from .locations import slugify_location, slugify_keyword
+from .parser import extract_next_data, parse_results
+from .models import Business
+
+logger = logging.getLogger("pa_scraper")
+
+BASE_URL = "https://www.paginasamarillas.com.ar"
+
+DEFAULT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "es-AR,es;q=0.9",
+}
+
+
+def build_search_url(rubro: str, ciudad: str, provincia: str) -> str:
+    locality = slugify_location(ciudad, provincia)
+    keyword = slugify_keyword(rubro)
+    return f"{BASE_URL}/buscar/{locality}/q/{keyword}/"
+
+
+def fetch_search_page(
+    rubro: str,
+    ciudad: str,
+    provincia: str,
+    session: requests.Session | None = None,
+    timeout: int = 20,
+    max_retries: int = 3,
+    delay_range: tuple[float, float] = (1.5, 3.5),
+) -> tuple[list[Business], int]:
+    """Fetches the first (server-rendered) results page for a rubro/ciudad
+    search. Returns (businesses, total_results_reported_by_site).
+
+    This only ever returns the first ~15 results the server renders — for
+    more, use pa_scraper.browser.crawl_all_pages (needs Playwright).
+    """
+    session = session or requests.Session()
+    url = build_search_url(rubro, ciudad, provincia)
+
+    last_error = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            resp = session.get(url, headers=DEFAULT_HEADERS, timeout=timeout)
+            resp.raise_for_status()
+            data = extract_next_data(resp.text)
+            if data is None:
+                logger.warning("No __NEXT_DATA__ found for %s (attempt %d)", url, attempt)
+                last_error = RuntimeError("__NEXT_DATA__ not found — page layout may have changed")
+            else:
+                page_props = data.get("props", {}).get("pageProps", {})
+                businesses = parse_results(page_props, search_term=rubro, search_location=f"{ciudad}, {provincia}")
+                total = page_props.get("total", len(businesses))
+                return businesses, total
+        except requests.RequestException as exc:
+            last_error = exc
+            logger.warning("Request failed for %s (attempt %d): %s", url, attempt, exc)
+
+        time.sleep(random.uniform(*delay_range) * attempt)
+
+    raise last_error or RuntimeError(f"Failed to fetch {url}")

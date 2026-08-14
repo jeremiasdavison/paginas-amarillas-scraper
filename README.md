@@ -1,0 +1,57 @@
+# pa-scraper
+
+Scraper no oficial de [paginasamarillas.com.ar](https://www.paginasamarillas.com.ar) para extraer datos de empresas por rubro y ciudad: nombre, teléfono, WhatsApp, email, sitio web, dirección y coordenadas.
+
+No existe una API pública de Páginas Amarillas Argentina. Este proyecto lee el JSON `__NEXT_DATA__` que el sitio ya renderiza server-side en cada búsqueda (es una app Next.js), así que no hace falta parsear HTML frágil.
+
+## Cómo funciona
+
+- **Modo rápido (`fetch.py`)**: un `requests.get()` normal a la URL de búsqueda (`/buscar/{ciudad}-{provincia}/q/{rubro}/`) trae hasta 15 resultados por búsqueda, ya estructurados, sin necesidad de browser. Es el modo por defecto.
+- **Modo completo (`browser.py`, flag `--full`)**: el botón "Siguiente" del sitio es 100% client-side (no tiene URL propia), así que para traer más de 15 resultados se usa Playwright: abre la página, clickea "Siguiente" y escucha las respuestas de red buscando las que tengan forma de resultado de negocio. Es más lento y requiere Chromium instalado.
+- **Modo batch (`batch.py` / `batch_cli.py`)**: corre muchas combinaciones rubro+ciudad desde un CSV, con rate limiting entre requests.
+
+## Instalación
+
+```bash
+pip install -r requirements.txt
+playwright install chromium   # solo si vas a usar --full
+```
+
+## Uso
+
+Una sola búsqueda (modo rápido, hasta 15 resultados):
+
+```bash
+python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Santa Fe" --out plomeros.csv
+```
+
+Búsqueda completa con paginación real (más lento):
+
+```bash
+python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Santa Fe" --full --max-pages 5 --out plomeros.json
+```
+
+Muchas búsquedas de una (ver `example_targets.csv`):
+
+```bash
+python -m pa_scraper.batch_cli --targets example_targets.csv --out leads.csv
+```
+
+## Salida
+
+Cada empresa incluye: `id, name, category, phones, whatsapp, email, website, street, street_number, locality, latitude, longitude, profile_url, search_term, search_location`.
+
+## Uso responsable
+
+- Respeta el `robots.txt` del sitio (bloquea `/trafico/*`, el resto está permitido para crawlers).
+- Este scraper trae solo datos de contacto públicos, ya visibles en el listado — no accede a áreas privadas ni evade autenticación.
+- Rate-limitá tus corridas (los delays por defecto ya lo hacen) y no lo uses para reventar el sitio con tráfico.
+- Es un proyecto no oficial y no está afiliado a Páginas Amarillas / Gurú Soluciones. Revisá los Términos y Condiciones del sitio antes de usos comerciales a gran escala; este código es para investigación de mercado, generación de leads propios y fines educativos.
+
+## Por qué existe
+
+No hay API pública de Páginas Amarillas Argentina ni un actor listo en Apify para `.com.ar` (sí existen para España, Chile y Colombia). Este repo llena ese hueco y queda open source para quien lo necesite.
+
+## Licencia
+
+MIT — ver [LICENSE](LICENSE).
