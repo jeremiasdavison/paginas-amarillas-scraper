@@ -48,6 +48,16 @@ Cada empresa incluye: `id, name, category, phones, whatsapp, email, website, str
 - Rate-limitá tus corridas (los delays por defecto ya lo hacen) y no lo uses para reventar el sitio con tráfico.
 - Es un proyecto no oficial y no está afiliado a Páginas Amarillas / Gurú Soluciones. Revisá los Términos y Condiciones del sitio antes de usos comerciales a gran escala; este código es para investigación de mercado, generación de leads propios y fines educativos.
 
+## Actor de Apify
+
+El repo incluye un wrapper (`.actor/`, `Dockerfile`, `apify_actor_main.py`) para correrlo como Actor de Apify. Input: una lista de `targets` (`rubro`, `ciudad`, `provincia`) o una búsqueda simple, más `useBrowser` para paginación completa con Playwright. Para publicarlo:
+
+```bash
+npm install -g apify-cli
+apify login
+apify push
+```
+
 ## Por qué existe
 
 No hay API pública de Páginas Amarillas Argentina ni un actor listo en Apify para `.com.ar` (sí existen para España, Chile y Colombia). Este repo llena ese hueco y queda open source para quien lo necesite.

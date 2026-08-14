@@ -1,0 +1,45 @@
+{
+  "title": "Paginas Amarillas Argentina Scraper Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "targets": {
+      "title": "Busquedas (rubro + ciudad + provincia)",
+      "type": "array",
+      "description": "Lista de busquedas a correr. Cada item: {\"rubro\": \"...\", \"ciudad\": \"...\", \"provincia\": \"...\"}. Si la dejas vacia, se usan los campos rubro/ciudad/provincia de abajo como busqueda unica.",
+      "editor": "json",
+      "default": [
+        { "rubro": "plomeros", "ciudad": "Rosario", "provincia": "Santa Fe" }
+      ]
+    },
+    "rubro": {
+      "title": "Rubro (busqueda simple, si no usas 'targets')",
+      "type": "string",
+      "editor": "textfield"
+    },
+    "ciudad": {
+      "title": "Ciudad (busqueda simple, si no usas 'targets')",
+      "type": "string",
+      "editor": "textfield"
+    },
+    "provincia": {
+      "title": "Provincia (busqueda simple, si no usas 'targets')",
+      "type": "string",
+      "editor": "textfield"
+    },
+    "useBrowser": {
+      "title": "Paginacion completa con browser",
+      "type": "boolean",
+      "description": "Si esta activado, usa Playwright para clickear 'Siguiente' y traer mas de 15 resultados por busqueda. Mas lento.",
+      "default": false
+    },
+    "maxPages": {
+      "title": "Paginas maximas por busqueda (solo si useBrowser=true)",
+      "type": "integer",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "required": []
+}

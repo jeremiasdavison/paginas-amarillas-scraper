@@ -1,0 +1,10 @@
+{
+  "actorSpecification": 1,
+  "name": "paginas-amarillas-ar-scraper",
+  "title": "Paginas Amarillas Argentina Scraper",
+  "description": "Extrae empresas de paginasamarillas.com.ar por rubro y ciudad: nombre, telefono, whatsapp, email, web, direccion y coordenadas.",
+  "version": "0.1",
+  "meta": { "templateId": "python-empty" },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile"
+}
