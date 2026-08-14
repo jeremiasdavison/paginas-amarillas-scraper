@@ -15,16 +15,19 @@
     "rubro": {
       "title": "Rubro (busqueda simple, si no usas 'targets')",
       "type": "string",
+      "description": "Rubro o categoria a buscar, ej: \"plomeros\". Se usa junto con ciudad y provincia si dejaste 'targets' vacio.",
       "editor": "textfield"
     },
     "ciudad": {
       "title": "Ciudad (busqueda simple, si no usas 'targets')",
       "type": "string",
+      "description": "Ciudad de la busqueda simple, ej: \"Rosario\". Se usa junto con rubro y provincia si dejaste 'targets' vacio.",
       "editor": "textfield"
     },
     "provincia": {
       "title": "Provincia (busqueda simple, si no usas 'targets')",
       "type": "string",
+      "description": "Provincia de la busqueda simple, ej: \"Santa Fe\". Se usa junto con rubro y ciudad si dejaste 'targets' vacio.",
       "editor": "textfield"
     },
     "useBrowser": {
@@ -36,6 +39,7 @@
     "maxPages": {
       "title": "Paginas maximas por busqueda (solo si useBrowser=true)",
       "type": "integer",
+      "description": "Tope de paginas de 15 resultados a traer por busqueda cuando useBrowser esta activado.",
       "default": 5,
       "minimum": 1,
       "maximum": 50
