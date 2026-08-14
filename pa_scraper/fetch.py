@@ -34,14 +34,20 @@ def fetch_search_page(
     timeout: int = 20,
     max_retries: int = 3,
     delay_range: tuple[float, float] = (1.5, 3.5),
+    proxy_url: str | None = None,
 ) -> tuple[list[Business], int]:
     """Fetches the first (server-rendered) results page for a rubro/ciudad
     search. Returns (businesses, total_results_reported_by_site).
 
     This only ever returns the first ~15 results the server renders — for
     more, use pa_scraper.browser.crawl_all_pages (needs Playwright).
+
+    proxy_url: e.g. "http://user:pass@host:port". Applied even on a shared
+    session — safe to pass a different proxy_url per call to rotate IPs
+    across searches (see pa_scraper.batch / the Apify actor for that).
     """
     session = session or requests.Session()
+    session.proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else {}
     url = build_search_url(rubro, ciudad, provincia)
 
     last_error = None

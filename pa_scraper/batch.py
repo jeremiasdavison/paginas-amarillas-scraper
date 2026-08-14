@@ -31,13 +31,18 @@ def load_targets_csv(path: str) -> list[tuple[str, str, str]]:
 def run_batch(
     targets: list[tuple[str, str, str]],
     delay_range: tuple[float, float] = (2.0, 4.0),
+    proxy_url: str | None = None,
 ) -> list[Business]:
+    """proxy_url: static proxy applied to every search in the batch, e.g.
+    "http://user:pass@host:port". For per-search IP rotation (recommended if
+    you're running large batches) use the Apify actor instead — it rotates a
+    fresh proxy per target via Apify Proxy."""
     all_businesses: list[Business] = []
     session = requests.Session()
     for i, (rubro, ciudad, provincia) in enumerate(targets, 1):
         logger.info("[%d/%d] %s en %s, %s", i, len(targets), rubro, ciudad, provincia)
         try:
-            businesses, total = fetch_search_page(rubro, ciudad, provincia, session=session)
+            businesses, total = fetch_search_page(rubro, ciudad, provincia, session=session, proxy_url=proxy_url)
             logger.info("  -> %d resultados (total en el sitio: %s)", len(businesses), total)
             all_businesses.extend(businesses)
         except Exception as exc:

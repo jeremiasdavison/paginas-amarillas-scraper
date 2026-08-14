@@ -43,8 +43,16 @@ def _looks_like_results(obj) -> list[dict] | None:
     return None
 
 
-def _crawl_one(browser, rubro: str, ciudad: str, provincia: str, max_pages: int, page_wait_ms: int) -> list[Business]:
-    """Runs one search against an already-launched Playwright browser."""
+def _crawl_one(
+    browser, rubro: str, ciudad: str, provincia: str, max_pages: int, page_wait_ms: int, proxy: dict | None = None
+) -> list[Business]:
+    """Runs one search against an already-launched Playwright browser.
+
+    proxy, if given, is a Playwright proxy dict (e.g. {"server": "http://host:port",
+    "username": "...", "password": "..."}) applied at the *context* level, not the
+    browser level — that's what lets crawl_many() rotate IP per search while still
+    launching Chromium only once for the whole batch.
+    """
     url = build_search_url(rubro, ciudad, provincia)
     search_term = rubro
     search_location = f"{ciudad}, {provincia}"
@@ -59,8 +67,9 @@ def _crawl_one(browser, rubro: str, ciudad: str, provincia: str, max_pages: int,
                 seen_ids.add(biz.id)
                 businesses.append(biz)
 
-    page = browser.new_page(user_agent=DEFAULT_HEADERS["User-Agent"], locale="es-AR")
+    context = browser.new_context(user_agent=DEFAULT_HEADERS["User-Agent"], locale="es-AR", proxy=proxy)
     try:
+        page = context.new_page()
         def on_response(response):
             if "application/json" not in (response.headers.get("content-type") or ""):
                 return
@@ -112,7 +121,7 @@ def _crawl_one(browser, rubro: str, ciudad: str, provincia: str, max_pages: int,
             except PlaywrightTimeout:
                 break
     finally:
-        page.close()
+        context.close()
 
     logger.info("Collected %d businesses for %r in %s (site reports total=%s)", len(businesses), rubro, search_location, total)
     return businesses
@@ -125,14 +134,17 @@ def crawl_all_pages(
     max_pages: int = 10,
     headless: bool = True,
     page_wait_ms: int = 2500,
+    proxy: dict | None = None,
 ) -> list[Business]:
     """Single-search convenience wrapper: launches its own browser, runs one
     search, closes it. For multiple searches use crawl_many — launching
-    Chromium (~1-2s + real memory) per search adds up fast otherwise."""
+    Chromium (~1-2s + real memory) per search adds up fast otherwise.
+
+    proxy: Playwright proxy dict, e.g. {"server": "http://host:port"}."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
         try:
-            return _crawl_one(browser, rubro, ciudad, provincia, max_pages, page_wait_ms)
+            return _crawl_one(browser, rubro, ciudad, provincia, max_pages, page_wait_ms, proxy=proxy)
         finally:
             browser.close()
 
@@ -142,16 +154,26 @@ def crawl_many(
     max_pages: int = 10,
     headless: bool = True,
     page_wait_ms: int = 2500,
+    proxy_urls: list[str | None] | None = None,
 ) -> list[list[Business]]:
     """Runs many (rubro, ciudad, provincia) searches against a single shared
-    browser instance — one Chromium launch total instead of one per search."""
+    browser instance — one Chromium launch total instead of one per search.
+
+    proxy_urls: optional list the same length as targets, one proxy server
+    URL (e.g. "http://user:pass@host:port") per search, or None entries for
+    no proxy on that search. Applied per-context (see _crawl_one), so IP can
+    rotate between searches without relaunching Chromium — pass a fresh URL
+    per target (Apify Proxy's new_url() does this) to spread requests across
+    IPs instead of hammering the site from one address."""
+    proxy_urls = proxy_urls or [None] * len(targets)
     results = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
         try:
-            for rubro, ciudad, provincia in targets:
+            for (rubro, ciudad, provincia), proxy_url in zip(targets, proxy_urls):
+                proxy = {"server": proxy_url} if proxy_url else None
                 try:
-                    results.append(_crawl_one(browser, rubro, ciudad, provincia, max_pages, page_wait_ms))
+                    results.append(_crawl_one(browser, rubro, ciudad, provincia, max_pages, page_wait_ms, proxy=proxy))
                 except Exception as exc:
                     logger.error("Fallo la busqueda '%s' en %s, %s: %s", rubro, ciudad, provincia, exc)
                     results.append([])

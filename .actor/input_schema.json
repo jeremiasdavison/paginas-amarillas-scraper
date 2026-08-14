@@ -43,6 +43,13 @@
       "default": 5,
       "minimum": 1,
       "maximum": 50
+    },
+    "proxyConfiguration": {
+      "title": "Configuracion de proxy",
+      "type": "object",
+      "description": "Opcional, recomendado si vas a correr muchas busquedas: rota una IP distinta por cada target en vez de pegarle siempre desde la IP del Actor. Apagado por default; activalo si tu plan de Apify incluye proxy.",
+      "editor": "proxy",
+      "default": { "useApifyProxy": false }
     }
   },
   "required": []

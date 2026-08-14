@@ -14,11 +14,16 @@ def main():
     )
     parser.add_argument("--targets", required=True, help="CSV con columnas: rubro,ciudad,provincia")
     parser.add_argument("--out", default="resultados.json", help="Archivo de salida (.json o .csv)")
+    parser.add_argument(
+        "--proxy",
+        default=None,
+        help='Proxy HTTP estatico aplicado a todo el batch, ej: "http://user:pass@host:port".',
+    )
     args = parser.parse_args()
 
     targets = load_targets_csv(args.targets)
     logger.info("Cargados %d targets", len(targets))
-    businesses = run_batch(targets)
+    businesses = run_batch(targets, proxy_url=args.proxy)
 
     if args.out.endswith(".csv"):
         to_csv(businesses, args.out)

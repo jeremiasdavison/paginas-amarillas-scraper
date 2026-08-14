@@ -24,6 +24,14 @@ def main():
     )
     parser.add_argument("--max-pages", type=int, default=10, help="Tope de paginas en modo --full")
     parser.add_argument("--out", default="resultados.json", help="Archivo de salida (.json o .csv)")
+    parser.add_argument(
+        "--proxy",
+        default=None,
+        help='Proxy HTTP a usar, ej: "http://user:pass@host:port". '
+        "Util si vas a correr muchas busquedas seguidas y queres evitar pegarle "
+        "siempre desde la misma IP. Un proxy estatico no rotativo, no confundir "
+        "con Apify Proxy (eso es solo para el Actor, ver .actor/).",
+    )
     args = parser.parse_args()
 
     if args.full:
@@ -34,10 +42,11 @@ def main():
                 "--full requiere Playwright. Instala con: pip install playwright "
                 "&& playwright install chromium"
             )
-        businesses = crawl_all_pages(args.rubro, args.ciudad, args.provincia, max_pages=args.max_pages)
+        proxy = {"server": args.proxy} if args.proxy else None
+        businesses = crawl_all_pages(args.rubro, args.ciudad, args.provincia, max_pages=args.max_pages, proxy=proxy)
         logger.info("Obtenidos %d resultados con paginacion completa", len(businesses))
     else:
-        businesses, total = fetch_search_page(args.rubro, args.ciudad, args.provincia)
+        businesses, total = fetch_search_page(args.rubro, args.ciudad, args.provincia, proxy_url=args.proxy)
         logger.info("Obtenidos %d resultados (el sitio reporta %s total; usa --full para traer mas)", len(businesses), total)
 
     if args.out.endswith(".csv"):
