@@ -1,7 +1,7 @@
 import argparse
 import logging
 
-from .fetch import fetch_search_page
+from .fetch import fetch_search_page, enrich_with_details
 from .export import to_json, to_csv
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -32,6 +32,13 @@ def main():
         "siempre desde la misma IP. Un proxy estatico no rotativo, no confundir "
         "con Apify Proxy (eso es solo para el Actor, ver .actor/).",
     )
+    parser.add_argument(
+        "--details",
+        action="store_true",
+        help="Trae tambien horarios, rating, resena destacada, keywords y videos. "
+        "Estos datos solo estan en la ficha individual de cada empresa, asi que "
+        "cuesta 1 request extra por empresa (una busqueda de 15 pasa de 1 a 16 requests).",
+    )
     args = parser.parse_args()
 
     if args.full:
@@ -48,6 +55,9 @@ def main():
     else:
         businesses, total = fetch_search_page(args.rubro, args.ciudad, args.provincia, proxy_url=args.proxy)
         logger.info("Obtenidos %d resultados (el sitio reporta %s total; usa --full para traer mas)", len(businesses), total)
+
+    if args.details:
+        enrich_with_details(businesses, proxy_url=args.proxy)
 
     if args.out.endswith(".csv"):
         to_csv(businesses, args.out)

@@ -8,7 +8,7 @@ import random
 
 import requests
 
-from .fetch import fetch_search_page
+from .fetch import fetch_search_page, enrich_with_details
 from .export import to_json, to_csv
 from .models import Business
 
@@ -32,11 +32,15 @@ def run_batch(
     targets: list[tuple[str, str, str]],
     delay_range: tuple[float, float] = (2.0, 4.0),
     proxy_url: str | None = None,
+    details: bool = False,
 ) -> list[Business]:
     """proxy_url: static proxy applied to every search in the batch, e.g.
     "http://user:pass@host:port". For per-search IP rotation (recommended if
     you're running large batches) use the Apify actor instead — it rotates a
-    fresh proxy per target via Apify Proxy."""
+    fresh proxy per target via Apify Proxy.
+
+    details: also fetch each business's profile page for hours/rating/keywords.
+    Costs one extra request per business — on a batch this multiplies fast."""
     all_businesses: list[Business] = []
     session = requests.Session()
     for i, (rubro, ciudad, provincia) in enumerate(targets, 1):
@@ -49,4 +53,8 @@ def run_batch(
             logger.error("  -> fallo: %s", exc)
         if i < len(targets):
             time.sleep(random.uniform(*delay_range))
+
+    if details:
+        enrich_with_details(all_businesses, session=session, proxy_url=proxy_url)
+
     return all_businesses

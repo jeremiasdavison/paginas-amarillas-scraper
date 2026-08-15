@@ -43,9 +43,25 @@ Con proxy (recomendado para batches grandes — ver sección "Proxy" abajo):
 python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Santa Fe" --proxy "http://user:pass@host:port" --out plomeros.csv
 ```
 
-## Salida
+Con horarios, rating y demás (ver "Campos" abajo):
 
-Cada empresa incluye: `id, name, category, phones, whatsapp, email, website, street, street_number, locality, latitude, longitude, profile_url, search_term, search_location`.
+```bash
+python -m pa_scraper.cli --rubro "restaurantes" --ciudad "Rosario" --provincia "Santa Fe" --details --out restaurantes.csv
+```
+
+## Campos
+
+Vienen siempre, sin costo extra (ya están en el resultado de búsqueda):
+
+`id, name, category, phones, whatsapp, email, website, street, street_number, locality, latitude, longitude, profile_url, description, slogan, logo_url, photos, facebook, instagram, tiktok, google_maps, search_term, search_location`
+
+Solo con `--details` (o `includeDetails` en el Actor):
+
+`opening_hours, rating, review, keywords, videos`
+
+Estos últimos **no existen** en el payload de búsqueda — solo en la ficha individual de cada empresa — así que traerlos cuesta **un request extra por empresa**: una búsqueda de 15 resultados pasa de 1 a 16 requests. Por eso es opt-in.
+
+Notas de los datos: `rating` sale de las reseñas del sitio y viene vacío cuando el negocio no tiene ninguna (en una muestra real, ~50% de los casos); `review` es la reseña destacada; `opening_hours` es un string plano tipo `"Lunes 12:00-16:00, 20:00-23:30; Martes ..."` para que sobreviva a un CSV sin columnas anidadas. En CSV, todas las listas (`phones`, `photos`, `keywords`, `videos`) se serializan separadas por `; `.
 
 ## Uso responsable
 
@@ -65,7 +81,7 @@ Ninguno de los dos modos rota IP *dentro* de una misma búsqueda (los reintentos
 
 ## Actor de Apify
 
-El repo incluye un wrapper (`.actor/`, `Dockerfile`, `apify_actor_main.py`) para correrlo como Actor de Apify. Input: una lista de `targets` (`rubro`, `ciudad`, `provincia`) o una búsqueda simple, más `useBrowser` para paginación completa con Playwright. Para publicarlo:
+El repo incluye un wrapper (`.actor/`, `Dockerfile`, `apify_actor_main.py`) para correrlo como Actor de Apify. Input: una lista de `targets` (`rubro`, `ciudad`, `provincia`) o una búsqueda simple, más `useBrowser` para paginación completa con Playwright e `includeDetails` para horarios/rating/keywords. Para publicarlo:
 
 ```bash
 npm install -g apify-cli

@@ -3,7 +3,7 @@ import asyncio
 import requests
 from apify import Actor
 
-from pa_scraper.fetch import fetch_search_page
+from pa_scraper.fetch import fetch_search_page, enrich_with_details
 from pa_scraper.browser import crawl_many
 
 
@@ -25,12 +25,22 @@ def _run_fast_targets(targets: list[tuple[str, str, str]], proxy_urls: list[str 
     return results
 
 
+def _enrich_all(all_results: list[list], proxy_urls: list[str | None]) -> None:
+    """Fetches profile details for each search's businesses, reusing that
+    search's own proxy URL so the extra requests come from the same IP as the
+    search that found them."""
+    for businesses, proxy_url in zip(all_results, proxy_urls):
+        if businesses:
+            enrich_with_details(businesses, proxy_url=proxy_url)
+
+
 async def main():
     async with Actor:
         actor_input = await Actor.get_input() or {}
         targets = actor_input.get("targets") or []
         use_browser = bool(actor_input.get("useBrowser", False))
         max_pages = int(actor_input.get("maxPages", 5))
+        include_details = bool(actor_input.get("includeDetails", False))
 
         if not targets:
             single = {
@@ -91,6 +101,10 @@ async def main():
         else:
             Actor.log.info(f"Corriendo {len(valid_targets)} busquedas (modo rapido)")
             all_results = await asyncio.to_thread(_run_fast_targets, valid_targets, proxy_urls)
+
+        if include_details:
+            Actor.log.info("Trayendo horarios/rating/keywords (1 request extra por empresa)")
+            await asyncio.to_thread(_enrich_all, all_results, proxy_urls)
 
         total_pushed = 0
         for businesses in all_results:

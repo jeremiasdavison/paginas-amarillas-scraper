@@ -44,6 +44,12 @@
       "minimum": 1,
       "maximum": 50
     },
+    "includeDetails": {
+      "title": "Incluir horarios, rating y mas",
+      "type": "boolean",
+      "description": "Trae tambien horarios de atencion, rating, resena destacada, keywords y videos. Estos datos solo estan en la ficha individual, asi que cuesta 1 request extra POR EMPRESA (una busqueda de 15 resultados pasa de 1 a 16 requests). Mas lento y mas caro en compute units.",
+      "default": false
+    },
     "proxyConfiguration": {
       "title": "Configuracion de proxy",
       "type": "object",

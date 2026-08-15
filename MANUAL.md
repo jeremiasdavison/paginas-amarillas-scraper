@@ -90,9 +90,37 @@ Si una búsqueda te da 0 resultados y sabés que el rubro existe en esa ciudad, 
 | `locality` | Localidad tal como la muestra el sitio |
 | `latitude`, `longitude` | Coordenadas |
 | `profile_url` | Link a la ficha completa en Páginas Amarillas |
+| `description` | Descripción del negocio |
+| `slogan` | Slogan / frase de la empresa |
+| `logo_url` | Logo del negocio |
+| `photos` | Fotos publicadas (separadas por `;` en el CSV) |
+| `facebook`, `instagram`, `tiktok` | Redes sociales si las cargaron |
+| `google_maps` | Link a su ficha de Google |
 | `search_term`, `search_location` | Qué búsqueda generó esta fila (útil en `leads.csv` de un batch) |
 
 No todos los negocios cargan todos los campos — es normal ver `whatsapp`, `email` o `website` vacíos.
+
+### Campos extra con `--details`
+
+Estos cuatro campos **no vienen** en una búsqueda normal, solo en la ficha individual de cada empresa:
+
+| Campo | Descripción |
+|---|---|
+| `opening_hours` | Horarios de atención, ej: `Lunes 12:00-16:00, 20:00-23:30; Martes ...` |
+| `rating` | Puntaje de reseñas (vacío si el negocio no tiene ninguna) |
+| `review` | Reseña destacada |
+| `keywords` | Servicios/rubros que declara el negocio |
+| `videos` | Videos publicados, si tiene |
+
+Para traerlos agregá `--details`:
+
+```bash
+python -m pa_scraper.cli --rubro "restaurantes" --ciudad "Rosario" --provincia "Santa Fe" --details --out restaurantes.csv
+```
+
+**Ojo con el costo**: cuesta un pedido extra por cada empresa. Una búsqueda de 15 resultados pasa de 1 pedido a 16, y tarda ~30 segundos en vez de 1. En un batch grande esto se multiplica mucho — usalo cuando realmente necesites los horarios o el rating, no por defecto.
+
+En una prueba real sobre 15 restaurantes: los 15 tenían horarios y keywords, pero solo 8 tenían rating (el resto simplemente no tiene reseñas cargadas en el sitio).
 
 ---
 
@@ -112,6 +140,7 @@ El formato lo define la extensión de `--out`:
 - El sitio no tiene rate limit oficial publicado. El scraper ya viene con delays conservadores por defecto (2-4 segundos entre búsquedas en modo batch, reintentos con backoff en HTTP), no hace falta tocarlos.
 - `robots.txt` del sitio solo bloquea `/trafico/*` — el resto está permitido para crawlers, pero usalo con criterio: es una herramienta de generación de leads propios, no un martillo para bajar el sitio.
 - Modo `--full`: cada página adicional tarda ~2.5-5 segundos (Playwright espera a que la SPA renderice). Para 150 resultados (`--max-pages 10`) contá con 1-2 minutos por búsqueda.
+- Modo `--details`: suma ~2 segundos por empresa (un pedido extra más su delay). 15 resultados tardan ~30 segundos.
 - Es un proyecto no oficial, no afiliado a Páginas Amarillas / Gurú Soluciones. Revisá los Términos y Condiciones del sitio antes de usos comerciales a gran escala.
 
 ---
@@ -141,6 +170,7 @@ Input del actor:
 - `targets`: lista de `{"rubro": "...", "ciudad": "...", "provincia": "..."}`, o los campos `rubro`/`ciudad`/`provincia` sueltos para una búsqueda simple.
 - `useBrowser`: `true` para modo completo (más lento, más resultados).
 - `maxPages`: tope de páginas por búsqueda en modo browser.
+- `includeDetails`: `true` para traer horarios, rating, reseña y keywords (1 request extra por empresa, ver sección 4). Apagado por default.
 - `proxyConfiguration`: proxy de Apify (ver sección 7). Apagado por default.
 
 Para publicarlo en tu cuenta de Apify:

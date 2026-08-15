@@ -10,7 +10,8 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 
 ## Arquitectura (no la rompas sin razón)
 
-- `fetch.py` — modo rápido, un `requests.get()`, hasta 15 resultados. Sin browser.
+- `fetch.py` — modo rápido, un `requests.get()`, hasta 15 resultados. Sin browser. También `enrich_with_details()`, que trae los campos que solo existen en la ficha individual.
+- `parser.py` — `parse_results()` para el payload de búsqueda, `parse_profile_details()` para la ficha. Ambos formatos comparten la misma forma de negocio, por eso `_parse_common()` los cubre a los dos.
 - `browser.py` — modo completo con Playwright. `crawl_all_pages()` es una sola búsqueda (lanza y cierra su propio browser). `crawl_many()` corre N búsquedas contra **un solo** browser compartido — úsalo siempre que haya más de un target, lanzar Chromium por búsqueda cuesta ~1-2s + memoria real cada vez.
 - `batch.py` — corre un CSV de `rubro,ciudad,provincia`, reutiliza una sola `requests.Session` entre búsquedas.
 - `locations.py` — arma el slug de URL (`{ciudad}-{provincia}`, sin acentos). Si una ciudad no da resultados, sospechá primero del slug antes que del scraper.
@@ -24,7 +25,9 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 4. **Reutilizá sesión/browser entre búsquedas.** `requests.Session()` y `playwright.chromium.launch()` son caros de recrear. Si agregás un nuevo punto de entrada que itera sobre varios targets (CLI, actor, lo que sea), pasale una sesión/browser compartido — no lo crees por dentro del loop. Ya se rompió esto dos veces (`batch.py`, `apify_actor_main.py`), no lo repitas.
 5. **Verificá cambios contra el sitio real**, no solo con mocks. Este proyecto depende 100% del layout/JSON de un tercero — corré el CLI de verdad (`python -m pa_scraper.cli --rubro ... --ciudad ... --provincia ...`) antes de dar un cambio por bueno. Un cambio que "compila" pero nunca se probó contra `paginasamarillas.com.ar` no está terminado.
 6. **Uso responsable, no lo conviertas en un martillo de DoS.** `robots.txt` del sitio solo bloquea `/trafico/*`; el resto está permitido para crawlers, pero eso no es luz verde para tirar requests sin límite. Respetá los delays existentes (ver "Límites" abajo) y no los bajes sin que el usuario lo pida explícitamente.
-7. **`Actor.create_proxy_configuration(actor_proxy_input=None)` NO significa "sin proxy".** Es un gotcha real del SDK de Apify (lo pisé en producción, ver `apify_actor_main.py`): si le pasás `None`, igual arma un `ProxyConfiguration()` default y llama `initialize()`, que explota sin `APIFY_TOKEN`/`APIFY_PROXY_PASSWORD`. Para "sin proxy" hay que pasar explícitamente `{"useApifyProxy": False}`. Si tocás la lógica de proxy, no borres ese guard.
+7. **No muevas horarios/rating al modo rápido "para que estén siempre".** No están en el payload de búsqueda: `openingHours` viene presente pero **siempre vacío** ahí, y `rating`/`reviews`/`listKeywords` directamente no existen. Solo aparecen en `/fichas/...`, o sea un request extra por empresa — por eso `--details`/`includeDetails` es opt-in y no el default. Verificado en vivo, no asumas lo contrario sin volver a mirar el JSON crudo.
+8. **El `rating` real está en `reviews.rating`, no en `rating`.** El campo top-level `rating` de la ficha es `null` siempre (chequeado en varias fichas). El score que muestra el sitio sale de `reviews.rating`, que es `0` cuando nadie reseñó — por eso `parse_profile_details` normaliza el 0 a `None`.
+9. **`Actor.create_proxy_configuration(actor_proxy_input=None)` NO significa "sin proxy".** Es un gotcha real del SDK de Apify (lo pisé en producción, ver `apify_actor_main.py`): si le pasás `None`, igual arma un `ProxyConfiguration()` default y llama `initialize()`, que explota sin `APIFY_TOKEN`/`APIFY_PROXY_PASSWORD`. Para "sin proxy" hay que pasar explícitamente `{"useApifyProxy": False}`. Si tocás la lógica de proxy, no borres ese guard.
 
 ## Límites y timeouts actuales (documentados, no mágicos)
 
@@ -41,6 +44,8 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 | Páginas máximas por búsqueda (`--full`) | 10 (CLI), 5 (Actor Apify) por default, configurable | `cli.py`, `.actor/input_schema.json` |
 | Disallow de robots.txt | Solo `/trafico/*` | verificado en vivo, no hardcodeado en el código |
 | Proxy | Ninguno por default (opt-in) | `--proxy` (CLI/batch, estático), `proxyConfiguration` (Actor, Apify Proxy con rotación por búsqueda) |
+| Requests con `--details` | 1 extra **por empresa** (15 resultados → 16 requests) | `fetch.py::enrich_with_details` |
+| Delay entre fichas (`--details`) | 1–2.5s aleatorio | `enrich_with_details(delay_range=(1.0, 2.5))` |
 
 No hay rate limit oficial publicado por Páginas Amarillas — los valores de arriba son conservadores, elegidos para no generar tráfico agresivo, no medidos contra un límite documentado del sitio. Sin proxy, todo el tráfico sale de una sola IP; a volumen alto eso no está probado contra ningún bloqueo real del sitio (nunca lo activamos a esa escala).
 
@@ -58,6 +63,9 @@ python -m pa_scraper.cli --rubro "plomeros" --ciudad "Rosario" --provincia "Sant
 
 # batch
 python -m pa_scraper.batch_cli --targets example_targets.csv --out /tmp/test_batch.csv
+
+# con horarios/rating/keywords (1 request extra por empresa)
+python -m pa_scraper.cli --rubro "restaurantes" --ciudad "Ciudad de Buenos Aires" --provincia "Buenos Aires" --details --out /tmp/test_details.csv
 ```
 
 Si tocaste `browser.py`, corré el modo `--full` de verdad y confirmá con los logs que el conteo final se acerca al "total" que reporta el sitio (no se queda pegado en 15).

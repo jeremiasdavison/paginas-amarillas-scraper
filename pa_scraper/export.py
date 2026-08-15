@@ -31,6 +31,6 @@ def to_csv(businesses: list[Business], path: str):
         writer.writeheader()
         for b in businesses:
             row = b.to_dict()
-            row["phones"] = "; ".join(row["phones"])
+            row = {k: "; ".join(v) if isinstance(v, list) else v for k, v in row.items()}
             row = {k: _csv_safe(v) for k, v in row.items()}
             writer.writerow(row)

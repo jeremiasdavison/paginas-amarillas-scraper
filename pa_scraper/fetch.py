@@ -4,7 +4,7 @@ import logging
 import requests
 
 from .locations import slugify_location, slugify_keyword
-from .parser import extract_next_data, parse_results
+from .parser import extract_next_data, parse_results, parse_profile_details
 from .models import Business
 
 logger = logging.getLogger("pa_scraper")
@@ -78,3 +78,43 @@ def fetch_search_page(
             time.sleep(retry_after if retry_after is not None else random.uniform(*delay_range) * attempt)
 
     raise last_error or RuntimeError(f"Failed to fetch {url}")
+
+
+def enrich_with_details(
+    businesses: list[Business],
+    session: requests.Session | None = None,
+    timeout: int = 20,
+    delay_range: tuple[float, float] = (1.0, 2.5),
+    proxy_url: str | None = None,
+) -> list[Business]:
+    """Fills in opening_hours, rating, review, keywords and videos by fetching
+    each business's own profile page.
+
+    This costs ONE EXTRA REQUEST PER BUSINESS — a 15-result search goes from 1
+    request to 16. Those fields simply aren't in the search payload, so there's
+    no cheaper way to get them. Failures are logged and skipped, never raised:
+    a business without a reachable profile keeps the data it already had.
+
+    Mutates and returns the same list."""
+    session = session or requests.Session()
+    session.proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else {}
+
+    targets = [b for b in businesses if b.profile_url]
+    logger.info("Enriqueciendo %d fichas (1 request extra por empresa)", len(targets))
+
+    for i, biz in enumerate(targets, 1):
+        try:
+            resp = session.get(biz.profile_url, headers=DEFAULT_HEADERS, timeout=timeout)
+            resp.raise_for_status()
+            details = parse_profile_details(resp.text)
+            if details:
+                for key, value in details.items():
+                    setattr(biz, key, value)
+            else:
+                logger.warning("Sin datos de ficha para %s (%s)", biz.name, biz.profile_url)
+        except requests.RequestException as exc:
+            logger.warning("Fallo la ficha de %s: %s", biz.name, exc)
+        if i < len(targets):
+            time.sleep(random.uniform(*delay_range))
+
+    return businesses
