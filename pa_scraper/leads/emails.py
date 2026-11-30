@@ -194,18 +194,24 @@ def classify_email(email: str, site_domain: str, company_name: str) -> str:
         return "personal"
     related = shares_identity(domain, site_domain, company_name)
     freemail = registrable_domain(domain) in FREEMAIL or domain in FREEMAIL
-    if related and not freemail:
+    companyish = _local_is_companyish(local, company_name, site_domain)
+    # A surname on the company domain (drosman@) is still a person.
+    # Role inboxes and addresses that spell the company name are not.
+    if companyish and (related or freemail):
         return "accept"
-    company_tokens = _tokens(company_name, site_domain)
-    local_flat = re.sub(r"[^a-z0-9]", "", local)
-    mentions_company = any(token in local_flat for token in company_tokens if len(token) >= 5)
-    if freemail and (is_role_local(local) or mentions_company):
-        return "accept"
-    if is_role_local(local) and related:
-        return "accept"
-    if freemail:
+    if freemail or related:
         return "personal"
     return "unrelated"
+
+
+def _local_is_companyish(local: str, company_name: str, site_domain: str) -> bool:
+    if is_role_local(local):
+        return True
+    parts = _parts(local)
+    if parts and all(part in GENERIC_TOKENS or part in ROLES for part in parts):
+        return True
+    local_flat = re.sub(r"[^a-z0-9]", "", local)
+    return any(token in local_flat for token in _tokens(company_name, site_domain) if len(token) >= 5)
 
 
 def rank_email(email: str, site_domain: str, company_name: str) -> int | None:

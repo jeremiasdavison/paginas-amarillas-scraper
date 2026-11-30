@@ -79,6 +79,8 @@ _GIANT_NAME = [re.compile(p) for p in (
     r"\bhavas\b",
     r"\baccenture\b",
     r"\bandreani\b",
+    r"\bkuehne\b",
+    r"\bkuhne\b",
     r"\bcorreo argentino\b",
     r"\bdhl\b",
     r"\bfedex\b",
@@ -103,21 +105,28 @@ _GIANT_NAME = [re.compile(p) for p in (
 _GIANT_DOMAINS = {
     "andreani.com", "oca.com.ar", "correoargentino.com.ar", "dhl.com",
     "fedex.com", "ups.com", "tnt.com", "mercadolibre.com.ar", "mercadolibre.com",
-    "viacargo.com", "viacargo.com.ar", "ocasa.com.ar", "yr.com", "ogilvy.com",
+    "viacargo.com", "viacargo.com.ar", "ocasa.com", "ocasa.com.ar", "yr.com", "ogilvy.com",
     "publicisgroupe.com", "osde.com.ar", "swissmedical.com.ar", "galeno.com.ar",
     "hospitalitaliano.org.ar", "farmacity.com.ar", "farmacity.com",
+    "kuehne-nagel.com", "kuehne-nagel.com.ar",
 }
 
+_NUM = r"(\d{1,3}(?:[.,]\d{3})+|\d{1,6})"
 _SIZE_RES = [
-    re.compile(r"\b(\d{1,5})\s+empleados\b"),
-    re.compile(r"\b(\d{1,5})\s+colaboradores\b"),
-    re.compile(r"\bequipo de\s+(\d{1,4})(?:\s+personas|\s+profesionales)?\b"),
-    re.compile(r"\b(\d{1,4})\s+personas en (?:el|nuestro) equipo\b"),
-    re.compile(r"\bplantel de\s+(\d{1,4})\b"),
-    re.compile(r"\bsomos\s+(\d{1,4})\b(?!\s+anos)"),
+    re.compile(rf"\b{_NUM}\s+empleados\b"),
+    re.compile(rf"\b{_NUM}\s+employees\b"),
+    re.compile(rf"\b{_NUM}\s+colaboradores\b"),
+    re.compile(rf"\bequipo de\s+{_NUM}(?:\s+personas|\s+profesionales)?\b"),
+    re.compile(rf"\b{_NUM}\s+personas en (?:el|nuestro) equipo\b"),
+    re.compile(rf"\bplantel de\s+{_NUM}\b"),
+    re.compile(rf"\bsomos\s+{_NUM}\b(?!\s+anos)"),
 ]
 _BRANCH_RE = re.compile(r"\b(?:mas de\s+)?(\d{1,4})\s+sucursales\b")
-_MULTINATIONAL_RE = re.compile(r"\bsomos (?:una |un )?(?:empresa |compania )?multinacional\b")
+_MULTINATIONAL_RE = re.compile(
+    r"\bsomos (?:una |un )?(?:empresa |compania )?multinacional\b"
+    r"|\bin (?:close to |almost )?\d+ countries\b"
+    r"|\ben \d+ paises\b"
+)
 _FRANCHISE_RE = re.compile(r"\b(?:red de franquicias|sumate como franquiciad\w*|otorgamos franquicias)\b")
 _NOT_FRANCHISE_RE = re.compile(r"\b(?:sin franquicia|no somos franquicia|no es una franquicia)\b")
 
@@ -228,16 +237,21 @@ def estimate_size(text: str) -> SizeSignal:
     branches = [int(n) for n in _BRANCH_RE.findall(folded)]
     if any(n >= 25 for n in branches):
         return SizeSignal(f"cadena ({max(branches)} sucursales, publicado en el sitio)", "cadena con muchas sucursales")
-    counts = [int(n) for pattern in _SIZE_RES for n in pattern.findall(folded)]
+    counts = []
+    for pattern in _SIZE_RES:
+        for raw in pattern.findall(folded):
+            try:
+                counts.append(int(str(raw).replace(".", "").replace(",", "")))
+            except ValueError:
+                continue
     if not counts:
         return SizeSignal("no publicado")
-    # When several numbers appear, the headcount claim is the one tied to
-    # empleados/equipo. Using the minimum avoids treating "500 clientes" as
-    # staff — those phrases are not in the patterns — and prefers the smaller
-    # explicit staff figure if the page says both "equipo de 12" and a larger line.
-    n = min(counts)
-    if n >= 150:
+    # Any published headcount of 150+ is a large company. The label for a
+    # smaller firm uses the lowest figure the site actually states.
+    if any(n >= 150 for n in counts):
+        n = max(counts)
         return SizeSignal(f"grande ({n} personas, publicado en el sitio)", "empresa grande")
+    n = min(counts)
     if n < 5:
         label = f"micro ({n} personas, publicado en el sitio)"
     elif n <= 50:
@@ -245,6 +259,20 @@ def estimate_size(text: str) -> SizeSignal:
     else:
         label = f"mediana ({n} personas, publicado en el sitio)"
     return SizeSignal(label)
+
+
+def _fit_hits(folded: str, terms: tuple[str, ...]) -> int:
+    hits = 0
+    for term in terms:
+        token = fold(term)
+        if not token:
+            continue
+        if len(token) <= 6:
+            if re.search(rf"\b{re.escape(token)}", folded):
+                hits += 1
+        elif token in folded:
+            hits += 1
+    return hits
 
 
 def _good_sentence(sentence: str) -> bool:
@@ -307,13 +335,13 @@ def personalize(pages: list[FetchedPage], fit_terms: tuple[str, ...]) -> tuple[s
             if not shown:
                 continue
             folded = fold(shown)
-            score = sum(1 for term in fit_terms if fold(term) in folded)
-            if re.search(r"\d", shown):
-                score += 1
-            if score > 0:
-                ranked.append((score, shown, page.url))
-            elif re.search(r"\d", shown):
-                fallback.append((shown, page.url))
+            hits = _fit_hits(folded, fit_terms)
+            if hits <= 0:
+                if re.search(r"\d", shown):
+                    fallback.append((shown, page.url))
+                continue
+            score = hits + (1 if re.search(r"\d", shown) else 0)
+            ranked.append((score, shown, page.url))
     ranked.sort(key=lambda item: (-item[0], abs(len(item[1]) - 140)))
     used: set[str] = set()
     por_que = ""

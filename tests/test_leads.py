@@ -105,6 +105,34 @@ def test_email_must_be_literal_and_not_in_script():
     assert "1800" in text
 
 
+def test_surname_inbox_and_headcount_and_off_segment():
+    site = "reposervices.com.ar"
+    assert classify_email("drosman@reposervices.com.ar", site, "Reposervice") == "personal"
+    assert classify_email("info@reposervices.com.ar", site, "Reposervice") == "accept"
+    from pa_scraper.leads.qualify import estimate_size, giant_name
+
+    size = estimate_size(
+        "With close to 92,000 employees at almost 1,300 sites in close to 100 countries, the group moves freight."
+    )
+    assert size.discard_reason
+    assert giant_name("Kuhne Nagel")
+    off = """
+    <html><body>
+    <p>Transforma tus espacios con Silestone: 4 aplicaciones que no te imaginabas para tu casa y tu cocina de todos los dias.</p>
+    <a href="mailto:ventas@fortedeimarmi.com.ar">ventas@fortedeimarmi.com.ar</a>
+    </body></html>
+    """
+    lead = evaluate_listing(
+        _listing(nombre="Marmoleria Forte", website="https://fortedeimarmi.com.ar/"),
+        _outcome("https://fortedeimarmi.com.ar/", off),
+        resolve_segment("logistica"),
+        ExclusionSet(),
+        lambda domain: True,
+    )
+    assert lead.descartado_motivo
+    assert lead.email == "" or "silestone" not in lead.por_que_encaja.lower()
+
+
 def test_classify_role_personal_and_third_party():
     site = "logisticanorte.com.ar"
     assert classify_email("operaciones@logisticanorte.com.ar", site, "Logistica Norte") == "accept"

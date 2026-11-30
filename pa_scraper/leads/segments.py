@@ -27,7 +27,7 @@ SEGMENTS: dict[str, Segment] = {
         fit_terms=(
             "campana", "pauta", "publicidad", "branding", "redes", "medios",
             "contenido", "aviso", "comercial", "evento", "promocion", "marca",
-            "clientes", "pieza", "comunicacion",
+            "pieza", "comunicacion",
         ),
     ),
     "logistica": Segment(
@@ -39,12 +39,11 @@ SEGMENTS: dict[str, Segment] = {
             "courier",
             "mensajeria",
             "fletes",
-            "distribucion",
         ),
         fit_terms=(
             "deposito", "almacen", "flota", "carga", "envio", "distribucion",
-            "reparto", "camion", "logistica", "flete", "picking", "stock",
-            "entrega", "metro", "m2", "pallet", "ultima milla", "deposito",
+            "reparto", "camion", "logistica", "flete", "picking", "pallet",
+            "entrega", "m2", "ultima milla",
         ),
     ),
     "pymes": Segment(
