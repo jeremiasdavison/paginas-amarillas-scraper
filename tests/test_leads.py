@@ -429,6 +429,28 @@ def test_crawler_respects_robots_and_follows_contact(tmp_path: Path):
     assert outcome2.pages == []
 
 
+def test_image_caption_is_not_a_personalization_fact():
+    html = """
+    <html><body>
+    <img alt="Un camion azul estacionado junto a un almacen con una lona blanca cubriendo la carga.">
+    <p>Ofrecemos almacenamiento y reparto de cargas en Rosario y Cordoba con flota propia desde 2009.</p>
+    <p>El deposito de Fisherton recibe mercaderia de lunes a viernes de 8 a 17 horas.</p>
+    <a href="mailto:operaciones@logisticanorte.com.ar">operaciones@logisticanorte.com.ar</a>
+    </body></html>
+    """
+    lead = evaluate_listing(
+        _listing(),
+        _outcome("https://logisticanorte.com.ar/", html),
+        resolve_segment("logistica"),
+        ExclusionSet(),
+        lambda domain: True,
+    )
+    assert lead.descartado_motivo == ""
+    blob = lead.por_que_encaja + " " + lead.dato_personal
+    assert "camion azul" not in blob.lower()
+    assert "2009" in blob or "Fisherton" in blob or "deposito" in blob.lower()
+
+
 def test_placeholder_phone_and_messy_sentence_are_dropped():
     html = """
     <html><body>

@@ -272,13 +272,16 @@ def _presentable(sentence: str, flat: str) -> str:
 
 
 def _same_fact(left: str, right: str) -> bool:
-    def _norm(value: str) -> str:
-        return re.sub(r"[^a-z0-9 ]+", " ", fold(value)).strip()
+    def _tokens(value: str) -> set[str]:
+        return set(re.findall(r"[a-z0-9]{3,}", fold(value)))
 
-    a, b = _norm(left), _norm(right)
+    a, b = _tokens(left), _tokens(right)
     if not a or not b:
         return False
-    return a in b or b in a
+    if a <= b or b <= a:
+        return True
+    smaller = min(len(a), len(b))
+    return len(a & b) / smaller >= 0.72
 
 
 def _legal_url(url: str) -> bool:

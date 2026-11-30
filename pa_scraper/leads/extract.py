@@ -60,11 +60,12 @@ def parse_html(html: str) -> tuple[str, list[tuple[str, str]], list[str], list[s
     description = soup.find("meta", attrs={"name": re.compile(r"^description$", re.I)})
     if description and description.get("content"):
         extras.append(str(description["content"]))
+    # alt/aria can hold an email, but the caption of a photo is not a fact
+    # we can quote in an email. Emails are kept; the caption is not.
     for tag in soup.find_all(True):
         for attr in ("alt", "aria-label"):
             value = tag.get(attr)
-            if isinstance(value, str) and value.strip():
-                extras.append(value.strip())
+            if isinstance(value, str) and "@" in value:
                 _add(value)
 
     text = soup.get_text("\n", strip=True)
