@@ -49,6 +49,66 @@ Con horarios, rating y demás (ver "Campos" abajo):
 python -m pa_scraper.cli --rubro "restaurantes" --ciudad "Rosario" --provincia "Santa Fe" --details --out restaurantes.csv
 ```
 
+## Pipeline de leads
+
+`python -m pa_scraper.leads` arma una lista para outreach B2B. Busca en el directorio, se queda solo con fichas que tienen sitio propio, entra a ese sitio y exige que el email esté escrito ahí (texto visible o `mailto:`). No completa direcciones, no usa el email de la ficha y no manda correos.
+
+Un segmento, una ciudad:
+
+```bash
+python -m pa_scraper.leads --rubro logistica --ciudad "buenos aires" --out leads.csv
+```
+
+Eso escribe `leads.csv` y, al lado, `descartados.csv`. `--ciudad "buenos aires"` busca Ciudad de Buenos Aires y se queda también con resultados del GBA. Alias sin provincia: `rosario`, `cordoba`, `mendoza`, `la plata`, `mar del plata`.
+
+Varias ciudades, contra listas que ya contactaste, con un tope para no recorrer el directorio de más:
+
+```bash
+python -m pa_scraper.leads \
+  --rubro logistica \
+  --ciudad "buenos aires" \
+  --lugar "Rosario,Santa Fe" \
+  --lugar "Córdoba,Córdoba" \
+  --exclude-emails exclude_emails.txt \
+  --exclude-domains exclude_domains.txt \
+  --exclude-csv enviados.csv \
+  --exclude-csv cola_envio.csv \
+  --max-leads 40 \
+  --out leads.csv
+```
+
+Segmentos armados (el valor va en la columna `rubro`):
+
+| `--rubro` | Qué busca |
+|---|---|
+| `agencias_marketing` | agencias de publicidad, medios y marketing |
+| `logistica` | cargas, courier, mensajería, fletes, distribución |
+| `pymes` | distribuidoras, mayoristas, importadoras, clínicas |
+
+Cada fila de `leads.csv` tiene: `nombre`, `rubro`, `pais`, `ciudad`, `web`, `email`, `email_fuente` (la URL del sitio de ellos donde el email aparece), `mx_ok`, `telefono` (solo si está en el sitio), `tamaño_estimado`, `por_que_encaja`, `dato_personal`, `tiene_desarrollo`, `evidencia_desarrollo`, `descartado_motivo`.
+
+`por_que_encaja` y `dato_personal` son frases copiadas del sitio, con la URL. Si el sitio no tiene una frase comprobable, la empresa va a `descartados.csv` y no se rellena con una suposición.
+
+Se descarta, con el motivo en `descartados.csv`, cuando:
+
+- no hay sitio propio, o el sitio no publica un email literal
+- el único email es de una persona (`juan.perez@`, un Gmail con nombre) o es de otro dominio (el estudio que les hizo la web)
+- el dominio del email no tiene registro MX
+- en el sitio hay equipo de desarrollo o venden software / apps / IA (`tiene_desarrollo=true`)
+- la señal es ambigua (`tiene_desarrollo=posible`): también queda fuera de `leads.csv`
+- es una multinacional, una cadena grande o una franquicia de una marca grande
+- el email o el dominio registrable (`foo.com.ar`, sin `www`) ya está en las listas de exclusión
+
+Los descartados por desarrollo quedan en el CSV para poder auditarlos: la columna `evidencia_desarrollo` trae el fragmento del sitio.
+
+El crawler de sitios usa un User-Agent identificable, demora entre pedidos al mismo host, reintenta, respeta `robots.txt` cuando puede leerlo y cachea las páginas en `.cache/leads` (no se commitea). Volver a correr el mismo segmento no vuelve a bajar lo que ya está en cache. Para chequear una muestra a mano:
+
+```bash
+python -m pa_scraper.leads.spotcheck --csv leads.csv --per-rubro 10
+```
+
+Otro país: hoy el único directorio registrado es `AR` (paginasamarillas.com.ar). Para sumar Chile, México, Colombia, Perú o Uruguay se implementa `SearchDirectory` en `pa_scraper/leads/directories.py` y se registra con `register_directory()`. El filtro de email, MX y equipo técnico no cambia. `--country AR` es el default. `--full` pagina el directorio argentino con Playwright (un solo browser, `--max-pages` por búsqueda); el modo normal usa la primera página server-side, que son 15 resultados.
+
 ## Campos
 
 Vienen siempre, sin costo extra (ya están en el resultado de búsqueda):

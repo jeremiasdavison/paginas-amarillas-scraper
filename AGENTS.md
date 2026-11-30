@@ -16,6 +16,7 @@ Para más de 15 resultados por búsqueda, el botón "Siguiente" del sitio es 100
 - `batch.py` — corre un CSV de `rubro,ciudad,provincia`, reutiliza una sola `requests.Session` entre búsquedas.
 - `locations.py` — arma el slug de URL (`{ciudad}-{provincia}`, sin acentos). Si una ciudad no da resultados, sospechá primero del slug antes que del scraper.
 - `apify_actor_main.py` — wrapper para correr esto como Actor de Apify (`.actor/`). Resuelve las URLs de Apify Proxy (async, `Actor.create_proxy_configuration`) *antes* de entrar a `asyncio.to_thread`, porque `crawl_many`/`fetch_search_page` son sync y no pueden `await` nada.
+- `leads/` — pipeline de prospección B2B. Reusa `fetch.py` (y `browser.py` solo con `--full`) para el directorio, después visita el sitio propio de cada empresa. El email tiene que estar publicado ahí, literal: no se inventa ni se copia el de la ficha. Un país nuevo es un `SearchDirectory` registrado en `leads/directories.py`.
 
 ## Reglas concretas al tocar código
 
