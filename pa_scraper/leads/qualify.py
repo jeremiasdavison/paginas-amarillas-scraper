@@ -136,9 +136,12 @@ _SKIP_SENTENCE = (
     "navegador", "todos los derechos", "politica de",
     "agregarlo al carrito", "agregar al carrito", "no tenemos mas stock de este producto",
     "excelente atencion", "nos explico", "super recomendable", "hoy tuvimos",
-    "recomiendo",
+    "recomiendo", "estatutariamente", "sindicato",
 )
-_NEWS_WITHOUT_VOICE = ("gobierno", "ministro", "salvaguardia", "segun el diario")
+_NEWS_WITHOUT_VOICE = (
+    "gobierno", "ministro", "salvaguardia", "segun el diario",
+    "restringe", "arancel", "boletin oficial",
+)
 _COMPANY_VOICE = ("somos", "nuestro", "nuestra", "nuestros", "ofrecemos", "contamos", "tenemos")
 _PARKED = (
     "domain for sale", "dominio en venta", "buy this domain",

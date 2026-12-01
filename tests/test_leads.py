@@ -155,6 +155,12 @@ def test_surname_inbox_and_headcount_and_off_segment():
     assert lead.email == "" or "silestone" not in lead.por_que_encaja.lower()
 
 
+def test_glued_personal_name_is_not_a_company_inbox():
+    assert classify_email("estelatarditi@outlook.com", "institutodelpie.com.ar", "Instituto del Pie Estela Tarditi") == "personal"
+    assert classify_email("hectorgui28@yahoo.com.ar", "labhector.com.ar", "Laboratorio Hector Gui") == "personal"
+    assert classify_email("distribuidoraalberto@hotmail.com", "alberto.com.ar", "Distribuidora Alberto") == "accept"
+
+
 def test_classify_role_personal_and_third_party():
     site = "logisticanorte.com.ar"
     assert classify_email("operaciones@logisticanorte.com.ar", site, "Logistica Norte") == "accept"

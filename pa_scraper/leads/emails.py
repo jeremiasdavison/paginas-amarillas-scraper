@@ -76,7 +76,7 @@ FIRST_NAMES = {
     "ricardo", "eduardo", "mario", "jorge", "luis", "pedro", "miguel",
     "ramon", "oscar", "raul", "hector", "hugo", "ruben", "claudia",
     "patricia", "veronica", "silvana", "mariana", "cecilia", "paula",
-    "adriana", "graciela", "monica", "elena", "beatriz", "norma", "susana",
+    "adriana", "graciela", "monica", "elena", "estela", "beatriz", "norma", "susana",
     "marta", "rosa", "lucia", "julia", "camila", "agustina", "nicolas",
     "facundo", "emiliano", "santiago", "matias", "lucas", "tomas",
     "benjamin", "ignacio", "francisco", "manuel", "hernan", "leandro",
@@ -161,6 +161,18 @@ def is_personal_local(local: str) -> bool:
     if len(parts) >= 2 and all(part.isalpha() and len(part) >= 3 for part in parts[:2]):
         # nombre.apellido style, even when the given name is uncommon.
         if not any(part in GENERIC_TOKENS or part in ROLES for part in parts):
+            return True
+    # estelatarditi@ / hectorgui28@ — a given name glued to a surname.
+    # Company words in the same mailbox (distribuidoraalberto) stay.
+    flat = re.sub(r"[^a-z]", "", re.sub(r"\d+", "", local))
+    business_bits = (
+        "distribuid", "logistic", "flete", "clinic", "laborator", "transport",
+        "mayorist", "importad", "deposito", "servicio", "consultor",
+    )
+    if any(bit in flat for bit in business_bits):
+        return False
+    for name in FIRST_NAMES:
+        if len(name) >= 5 and flat.startswith(name) and len(flat) >= len(name) + 3:
             return True
     return False
 
