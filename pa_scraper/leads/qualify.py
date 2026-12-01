@@ -270,16 +270,13 @@ def estimate_size(text: str) -> SizeSignal:
 
 
 def _fit_hits(folded: str, terms: tuple[str, ...]) -> int:
+    """Whole words only. Plurals count (cargas, campañas). promocional does not count as promocion."""
     hits = 0
     for term in terms:
         token = fold(term)
         if not token:
             continue
-        if len(token) <= 6:
-            # "marca" must not match "marcando". Plurals (cargas, envios) still count.
-            if re.search(rf"\b{re.escape(token)}(?:s|es)?\b", folded):
-                hits += 1
-        elif token in folded:
+        if re.search(rf"\b{re.escape(token)}(?:s|es)?\b", folded):
             hits += 1
     return hits
 

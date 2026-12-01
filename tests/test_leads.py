@@ -165,6 +165,8 @@ def test_marca_does_not_match_marcando():
     from pa_scraper.leads.qualify import _fit_hits
     assert _fit_hits("60 anos marcando tendencia en uniformes", ("marca", "publicidad")) == 0
     assert _fit_hits("armamos la marca y las campanas", ("marca", "campana")) >= 1
+    assert _fit_hits("tarifa promocional para el viaje", ("promocion",)) == 0
+    assert _fit_hits("la promocion de la campana", ("promocion",)) == 1
 
 
 def test_glued_personal_name_is_not_a_company_inbox():
