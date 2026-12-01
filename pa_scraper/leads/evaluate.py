@@ -8,7 +8,7 @@ from .domains import public_site_url, registrable_of_url
 from .emails import classify_email, rank_email
 from .extract import parse_html
 from .models import CrawlOutcome, Lead, Listing, empty_lead_from
-from .qualify import detect_dev, estimate_size, giant_domain, giant_name, personalize
+from .qualify import detect_dev, estimate_size, giant_domain, giant_name, off_segment_reason, personalize
 from .segments import Segment
 
 MOTIVO_SIN_SITIO = "sin sitio web propio"
@@ -132,6 +132,11 @@ def evaluate_listing(
         return lead
     if size.discard_reason:
         lead.descartado_motivo = MOTIVO_CADENA if "franquicia" in size.discard_reason or "cadena" in size.discard_reason or "sucursales" in size.discard_reason else MOTIVO_GRANDE
+        return lead
+
+    mismatch = off_segment_reason(segment.rubro, listing.nombre, final_reg)
+    if mismatch:
+        lead.descartado_motivo = mismatch
         return lead
 
     por_que, dato = personalize(outcome.pages, segment.fit_terms)

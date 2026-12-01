@@ -269,6 +269,18 @@ def estimate_size(text: str) -> SizeSignal:
     return SizeSignal(label)
 
 
+def off_segment_reason(rubro: str, nombre: str, registrable: str) -> str:
+    """A directory hit whose own site is a different kind of business."""
+    blob = fold(f"{nombre} {registrable}")
+    label = fold(registrable).split(".")[0]
+    if rubro == "agencias_marketing":
+        if "banco" in label or re.search(r"\bbanco\b", blob):
+            return "el sitio es un banco, no una agencia"
+        if "vitivinicola" in blob:
+            return "institucion sectorial, no una agencia"
+    return ""
+
+
 def _fit_hits(folded: str, terms: tuple[str, ...]) -> int:
     """Whole words only. Plurals count (cargas, campañas). promocional does not count as promocion."""
     hits = 0

@@ -167,6 +167,9 @@ def test_marca_does_not_match_marcando():
     assert _fit_hits("armamos la marca y las campanas", ("marca", "campana")) >= 1
     assert _fit_hits("tarifa promocional para el viaje", ("promocion",)) == 0
     assert _fit_hits("la promocion de la campana", ("promocion",)) == 1
+    from pa_scraper.leads.qualify import off_segment_reason
+    assert off_segment_reason("agencias_marketing", "Ra Grupo", "bancoargentino.com")
+    assert off_segment_reason("agencias_marketing", "Kiwi", "kiwiagencia.com") == ""
 
 
 def test_glued_personal_name_is_not_a_company_inbox():
