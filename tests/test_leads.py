@@ -155,6 +155,18 @@ def test_surname_inbox_and_headcount_and_off_segment():
     assert lead.email == "" or "silestone" not in lead.por_que_encaja.lower()
 
 
+def test_solo_practitioner_freemail_is_personal():
+    assert classify_email("bylepore@hotmail.com.ar", "lepore.com.ar", "Dra. Lepore Anabella") == "personal"
+    assert classify_email("decortondo@yahoo.com.ar", "cortondo.com.ar", "Dr. Cortondo Daniel") == "personal"
+    assert classify_email("info@ssanmartin.com", "ssanmartin.com", "Sanatorio San Martin") == "accept"
+
+
+def test_marca_does_not_match_marcando():
+    from pa_scraper.leads.qualify import _fit_hits
+    assert _fit_hits("60 anos marcando tendencia en uniformes", ("marca", "publicidad")) == 0
+    assert _fit_hits("armamos la marca y las campanas", ("marca", "campana")) >= 1
+
+
 def test_glued_personal_name_is_not_a_company_inbox():
     assert classify_email("estelatarditi@outlook.com", "institutodelpie.com.ar", "Instituto del Pie Estela Tarditi") == "personal"
     assert classify_email("hectorgui28@yahoo.com.ar", "labhector.com.ar", "Laboratorio Hector Gui") == "personal"

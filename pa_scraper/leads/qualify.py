@@ -276,7 +276,8 @@ def _fit_hits(folded: str, terms: tuple[str, ...]) -> int:
         if not token:
             continue
         if len(token) <= 6:
-            if re.search(rf"\b{re.escape(token)}", folded):
+            # "marca" must not match "marcando". Plurals (cargas, envios) still count.
+            if re.search(rf"\b{re.escape(token)}(?:s|es)?\b", folded):
                 hits += 1
         elif token in folded:
             hits += 1

@@ -153,6 +153,11 @@ def is_personal_local(local: str) -> bool:
     token coincides with a name (none of the role words are given names)."""
     if is_role_local(local):
         return False
+    flat_local = re.sub(r"[^a-z]", "", re.sub(r"\d+", "", local))
+    if flat_local.startswith(("dra", "dr", "lic", "prof")) and not any(
+        bit in flat_local for bit in ("distribuid", "clinic", "laborator", "veterinar", "transport", "logistic")
+    ):
+        return True
     parts = _parts(local)
     if not parts:
         return False
@@ -206,6 +211,8 @@ def classify_email(email: str, site_domain: str, company_name: str) -> str:
         return "personal"
     related = shares_identity(domain, site_domain, company_name)
     freemail = registrable_domain(domain) in FREEMAIL or domain in FREEMAIL
+    if freemail and _named_practitioner(company_name, local):
+        return "personal"
     companyish = _local_is_companyish(local, company_name, site_domain)
     # A surname on the company domain (drosman@) is still a person.
     # Role inboxes and addresses that spell the company name are not.
@@ -214,6 +221,16 @@ def classify_email(email: str, site_domain: str, company_name: str) -> str:
     if freemail or related:
         return "personal"
     return "unrelated"
+
+
+def _named_practitioner(company_name: str, local: str) -> bool:
+    """A solo practice that publishes the doctor's own freemail."""
+    if is_role_local(local):
+        return False
+    if re.match(r"^(dr|dra|doctor|doctora)\b", fold(company_name or "")):
+        return True
+    flat = re.sub(r"[^a-z]", "", re.sub(r"\d+", "", local))
+    return flat.startswith(("dra", "dr", "lic"))
 
 
 def _local_is_companyish(local: str, company_name: str, site_domain: str) -> bool:
