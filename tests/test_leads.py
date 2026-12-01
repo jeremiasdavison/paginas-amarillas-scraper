@@ -105,6 +105,28 @@ def test_email_must_be_literal_and_not_in_script():
     assert "1800" in text
 
 
+def test_cart_and_review_text_are_not_the_reason():
+    html = """
+    <html><body>
+    <p>No tenemos más stock de este producto para agregarlo al carrito.</p>
+    <p>Hoy tuvimos un turno con la fonoaudiologa, excelente atención nos explicó todo.</p>
+    <p>Somos una distribuidora familiar con stock permanente de envases y entregas en Cordoba desde 2011.</p>
+    <a href="mailto:info@solucionesdescartables.com">info@solucionesdescartables.com</a>
+    </body></html>
+    """
+    lead = evaluate_listing(
+        _listing(nombre="Soluciones Descartables", website="https://solucionesdescartables.com/", rubro="pymes"),
+        _outcome("https://solucionesdescartables.com/", html),
+        resolve_segment("pymes"),
+        ExclusionSet(),
+        lambda domain: True,
+    )
+    assert lead.descartado_motivo == ""
+    assert "carrito" not in lead.por_que_encaja.lower()
+    assert "fonoaudiologa" not in lead.por_que_encaja.lower()
+    assert "2011" in lead.por_que_encaja or "distribuidora" in lead.por_que_encaja.lower()
+
+
 def test_surname_inbox_and_headcount_and_off_segment():
     site = "reposervices.com.ar"
     assert classify_email("drosman@reposervices.com.ar", site, "Reposervice") == "personal"

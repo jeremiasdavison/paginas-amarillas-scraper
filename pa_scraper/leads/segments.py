@@ -61,7 +61,7 @@ SEGMENTS: dict[str, Segment] = {
             "distribucion", "mayorista", "catalogo", "stock", "turno",
             "paciente", "consultorio", "presupuesto", "factura", "pedido",
             "importacion", "sucursal", "especialidad", "obra social",
-            "repuesto", "atencion", "laboratorio", "odontolog",
+            "repuesto", "laboratorio", "odontolog",
         ),
     ),
 }

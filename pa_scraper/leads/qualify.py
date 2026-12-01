@@ -134,7 +134,12 @@ _LEGAL_URL = ("privacy", "privacidad", "politica", "cookies", "terminos", "legal
 _SKIP_SENTENCE = (
     "cookie", "privacidad", "derechos reservados", "javascript",
     "navegador", "todos los derechos", "politica de",
+    "agregarlo al carrito", "agregar al carrito", "no tenemos mas stock de este producto",
+    "excelente atencion", "nos explico", "super recomendable", "hoy tuvimos",
+    "recomiendo",
 )
+_NEWS_WITHOUT_VOICE = ("gobierno", "ministro", "salvaguardia", "segun el diario")
+_COMPANY_VOICE = ("somos", "nuestro", "nuestra", "nuestros", "ofrecemos", "contamos", "tenemos")
 _PARKED = (
     "domain for sale", "dominio en venta", "buy this domain",
     "this domain is parked", "dominio estacionado",
@@ -335,6 +340,10 @@ def personalize(pages: list[FetchedPage], fit_terms: tuple[str, ...]) -> tuple[s
             if not shown:
                 continue
             folded = fold(shown)
+            if any(token in folded for token in _NEWS_WITHOUT_VOICE) and not any(
+                token in folded for token in _COMPANY_VOICE
+            ):
+                continue
             hits = _fit_hits(folded, fit_terms)
             if hits <= 0:
                 if re.search(r"\d", shown):
