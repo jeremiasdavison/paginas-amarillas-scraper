@@ -25,9 +25,8 @@ SEGMENTS: dict[str, Segment] = {
             "agencia de medios",
         ),
         fit_terms=(
-            "campana", "pauta", "publicidad", "branding", "redes", "medios",
-            "contenido", "aviso", "comercial", "evento", "promocion", "marca",
-            "pieza", "comunicacion",
+            "campana", "pauta", "publicidad", "branding", "medios",
+            "contenido", "evento", "promocion", "pieza", "comunicacion",
         ),
     ),
     "logistica": Segment(
